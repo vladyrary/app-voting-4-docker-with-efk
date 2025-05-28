@@ -65,25 +65,33 @@ services:
     image: elasticsearch:8.17.0
     environment:
       - discovery.type=single-node
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
     ports:
       - "9200:9200"      
   
   fluentd:
+    build:
+      context: ./fluentd
+      dockerfile: Dockerfile
     image: fluent/fluentd:v1.12-1
     ports:
       - "24224:24224"
       - "24220:24220"
     volumes:
-      - ./fluentd/conf:/fluentd/etc
+      - ./fluentd/conf/fluentd.conf:/fluentd/etc/fluentd.conf
     environment:
       - FLUENTD_CONF=fluent.conf
 
   kibana:
-    image: kibana:7.10.1
+    image: kibana:8.17.0
     ports:
       - "5601:5601"
     environment:
       ELASTICSEARCH_URL: http://elasticsearch:9200
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
 
 volumes:
   mysql_data:
