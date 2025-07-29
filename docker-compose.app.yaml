@@ -13,6 +13,8 @@ services:
       - mysql_data:/var/lib/mysql
     ports:
       - "3306:3306"
+    depends_on:
+      - fluentd
     logging:
       driver: "fluentd"
       options:
@@ -35,6 +37,7 @@ services:
       - "9000:9000"
     depends_on:
       - mysql
+      - fluentd
     logging:
       driver: "fluentd"
       options:
@@ -51,6 +54,8 @@ services:
     environment:
       - REDIS_PORT=6379
       - REDIS_DATABASES=16
+    depends_on:
+      - fluentd
     logging:
       driver: "fluentd"
       options:
