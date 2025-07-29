@@ -19,7 +19,7 @@ services:
         fluentd-address: "fluentd:24224"
         tag: "mysql"
     networks:
-      - efk
+      - rbm31_efk
 
   voting:
     build:
@@ -41,7 +41,7 @@ services:
         fluentd-address: "fluentd:24224"
         tag: "voting"
     networks:
-      - efk
+      - rbm31_efk
 
   redis:
     image: redis:alpine
@@ -57,7 +57,7 @@ services:
         fluentd-address: "fluentd:24224"
         tag: "redis"
     networks:
-      - efk
+      - rbm31_efk
     
   nginx:
     image: nginx:alpine
@@ -68,7 +68,7 @@ services:
     depends_on:
       - voting
     networks:
-      - efk
+      - rbm31_efk
 
 volumes:
   mysql_data:

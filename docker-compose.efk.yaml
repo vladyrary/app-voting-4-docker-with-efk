@@ -8,7 +8,9 @@ services:
       - xpack.security.http.ssl.enabled=false
     ports:
       - "9200:9200"      
-  
+    networks:
+      - rbm31_efk
+
   fluentd:
     build:
       context: ./fluentd
@@ -22,6 +24,8 @@ services:
       - FLUENTD_CONF=fluent.conf
     depends_on:
       - elasticsearch
+    networks:
+      - rbm31_efk
 
   kibana:
     image: kibana:8.17.0
@@ -32,6 +36,8 @@ services:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     depends_on:
       - elasticsearch
+    networks:
+      - rbm31_efk
 
 networks:
   rbm31_efk:
