@@ -31,7 +31,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
     volumes:
-      - './voting/.env.dist:/var/www/html/.env'
+      - './env.dist:/var/www/html/.env'
     ports:
       - "9000:9000"
     depends_on:
