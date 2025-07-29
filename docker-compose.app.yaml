@@ -74,5 +74,5 @@ volumes:
   mysql_data:
 
 networks:
-  efk:
+  rbm31_efk:
     external: true

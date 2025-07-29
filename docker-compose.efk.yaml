@@ -34,8 +34,8 @@ services:
       - elasticsearch
 
 networks:
-  efk:
-    driver: bridge
+  rbm31_efk:
+    external: true
 
 volumes:
   mysql_data:
