@@ -1,28 +1,77 @@
-version: "3"
 services:
+  elasticsearch:
+    image: elasticsearch:8.17.0
+    restart: always
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      retries: 30
+    networks:
+      - efk
+
+  fluentd:
+    build:
+      context: ./
+      dockerfile: Dockerfile-fluentd
+    restart: always
+    volumes:
+      - ./fluentd/fluent.conf:/fluentd/etc/fluent.conf:ro
+    # Docker daemon ships container logs from the host, so the port must be published
+    ports:
+      - "127.0.0.1:24224:24224"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - efk
+
+  kibana:
+    image: kibana:8.17.0
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - efk
+
   mysql:
     image: mysql:5.7
     restart: always
     environment:
-      MYSQL_DATABASE: 'voting'
-      MYSQL_USER: 'vot'
-      MYSQL_PASSWORD: 'voting'
-      MYSQL_ROOT_PASSWORD: 'password'
-      MYSQL_ROOT_HOST: '%'
-    depends_on:
-       - fluentd
-       - elasticsearch
+      MYSQL_DATABASE: voting
+      MYSQL_USER: vot
+      MYSQL_PASSWORD: voting
+      MYSQL_ROOT_PASSWORD: password
     volumes:
       - mysql_data:/var/lib/mysql
-    ports:
-      - "3306:3306"
-    logging:
-      driver: "fluentd"
+    depends_on:
+      - fluentd
+    logging: &fluentd-logging
+      driver: fluentd
       options:
-        fluentd-address: "fluentd:24224"
-        tag: "mysql"
+        fluentd-address: "localhost:24224"
+        fluentd-async: "true"
+        tag: "docker.{{.Name}}"
     networks:
-       - rbm30_efk
+      - efk
+
+  redis:
+    image: redis:alpine
+    restart: always
+    depends_on:
+      - fluentd
+    logging: *fluentd-logging
+    networks:
+      - efk
 
   voting:
     build:
@@ -30,69 +79,40 @@ services:
       dockerfile: Dockerfile
     restart: always
     environment:
+      # real env vars take precedence over .env in Laravel
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: voting
+      DB_USERNAME: vot
+      DB_PASSWORD: voting
       REDIS_HOST: redis
       REDIS_PORT: 6379
+    volumes:
+      - ./.env.dist:/var/www/html/.env:ro
     depends_on:
       - mysql
+      - redis
       - fluentd
-      - elasticsearch
-    volumes:
-      - './voting/.env.dist:/var/www/html/.env'
-    ports:
-      - "9000:9000"
-    logging:
-      driver: "fluentd"
-      options:
-        fluentd-address: "fluentd:24224"
-        tag: "voting"
+    logging: *fluentd-logging
     networks:
-      - rbm30_efk
-
-  redis:
-    image: redis:alpine
-    restart: always
-    ports:
-      - "6379:6379"
-    environment:
-      - REDIS_PORT=6379
-      - REDIS_DATABASES=16
-    depends_on:
-      - fluentd
-      - elasticsearch
-    logging:
-      driver: "fluentd"
-      options:
-        fluentd-address: "fluentd:24224"
-        tag: "redis"
-    networks:
-      - rbm30_efk
+      - efk
 
   nginx:
     image: nginx:alpine
     ports:
       - "20000:80"
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - voting
+      - fluentd
+    logging: *fluentd-logging
     networks:
-      - rbm30_efk
-
-  kibana:
-    image: kibana:8.17.9
-    ports:
-      - "5601:5601"
-    environment:
-      ELASTICSEARCH_URL: http://elasticsearch:9200
-      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
-    depends_on:
-      - elasticsearch
-    networks:
-      - rbm30_efk
+      - efk
 
 volumes:
   mysql_data:
+  es_data:
 
 networks:
-  rbm30_efk:
-        driver: bridge
+  efk:
